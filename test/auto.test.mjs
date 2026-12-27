@@ -12,6 +12,12 @@ await p.click('text=Probar otro estilo');await p.waitForSelector('#instr');asser
 // enseñar vídeos una vez y editar con ese estilo
 await p.click('nav >> text=Inicio');await p.setInputFiles('#u-home',TT+'es.mp4');await p.waitForSelector('[data-look=mi-canal]',{timeout:45000});await p.screenshot({path:TT+'a3.png'});await p.locator('.ways').screenshot({path:TT+'a4.png'});
 await p.evaluate(()=>document.querySelector('label[for=pick][data-look=mi-canal]').addEventListener('click',e=>e.preventDefault()));await p.click('label[for=pick][data-look=mi-canal]');await p.setInputFiles('#pick',TT+'es.mp4');await p.waitForSelector('#v',{timeout:45000});await p.click('text=Probar otro estilo');await p.waitForSelector('#instr');assert.equal(await p.locator('[name=style]:checked').inputValue(),'mi-canal');
+// cada función tiene su apartado y hace solo lo suyo
+await p.click('nav >> text=Funciones');await p.waitForSelector('.funcs');const hr=await p.$$eval('.funcs a',a=>a.map(x=>x.getAttribute('href')));assert.equal(new Set(hr).size,15);await p.screenshot({path:TT+'f1.png',fullPage:true});
+for(const h of hr){await p.goto('http://localhost:8134/'+h);await p.waitForTimeout(250);const t=await p.textContent('h1');assert.ok(t&&!/Qué editamos|De la idea/.test(t),h+' '+t);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),h)}
+await p.goto('http://localhost:8134/#f-subtitulos');await p.waitForSelector('[data-do=subs]');await p.screenshot({path:TT+'f2.png'});
+const [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('[data-do=subs]')]);await fc.setFiles(TT+'es.mp4');await p.waitForSelector('#v',{timeout:45000});assert.match(await p.textContent('h1'),/0:24 → 0:24/);assert.equal(await p.getAttribute('#tb-subs','aria-selected'),'true');
+await p.goto('http://localhost:8134/#f-formato');const [f2]=await Promise.all([p.waitForEvent('filechooser'),p.click('[data-do=formato]')]);await f2.setFiles(TT+'es.mp4');await p.waitForSelector('#tb-formato[aria-selected=true]',{timeout:45000});assert.match(await p.textContent('h1'),/0:24 → 0:24/);
 // cancelar deja las opciones a mano
 await p.click('nav >> text=Inicio');await p.setInputFiles('#pick',TT+'es.mp4');await p.waitForSelector('.steps');await p.click('[data-a=cancel]');await p.waitForSelector('#instr');
 assert.deepEqual(errs,[]);console.log('AUTO OK');await b.close();s.close();

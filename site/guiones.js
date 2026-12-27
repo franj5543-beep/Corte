@@ -109,7 +109,7 @@ export function makeScripts(x) {
     else if (t.id === 'g-csv' && t.files[0]) { const s = (await t.files[0].text()).slice(0, 20000); ch.stats = [ch.stats, s].filter(Boolean).join('\n').slice(0, 20000); $('#g-stats').value = ch.stats; await S.put('kv', ch); toast('Estadísticas añadidas'); t.value = ''; }
     else if (t.id === 'k-pick' && t.files[0]) return x.start(t.files[0], cur.id);
   }
-  return { data: () => ch, set: async o => { ch = { ...ch, ...o, mine: ch.mine }; await S.put('kv', ch); }, idea: t => { F.idea = t; F.mode = 'idea'; form(); return write(); },
+  return { mode: m => { F.mode = m; }, data: () => ch, set: async o => { ch = { ...ch, ...o, mine: ch.mine }; await S.put('kv', ch); }, idea: t => { F.idea = t; F.mode = 'idea'; form(); return write(); },
     // Lo habitual del canal queda elegido, salvo que ya lo haya cambiado la persona.
     prefs: r => { if (F.touched) return; if (r.platform) F.plat = r.platform; if (r.kind) F.kind = r.kind; if (r.secs) F.secs = LEN.reduce((a, l) => Math.abs(l[0] - r.secs) < Math.abs(a - r.secs) ? l[0] : a, 45); form(); },
     channel: () => ch.niche ? ch : null, trends: () => tr?.list.map(t => t.title + ': ' + t.angle), open: id => { cur = list.find(s => s.id === id); past = []; location.hash = cur ? 'guion' : 'guiones'; }, prefill: (t, p) => { F.idea = t; F.plat = p; F.mode = 'idea'; form(); location.hash = 'guiones'; },

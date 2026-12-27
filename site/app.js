@@ -3,6 +3,7 @@ import * as S from './store.js';
 import * as AI from './ai.js';
 import { makeScripts } from './guiones.js';
 import { makeCover } from './portada.js';
+import { makeFuncs } from './funciones.js';
 import { makeCalendar } from './calendario.js';
 import { makeProfile } from './perfil.js';
 let E;                                       // el motor se carga aparte para que la portada aparezca enseguida
@@ -13,7 +14,7 @@ const mb = b => b > 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.
 const mobile = matchMedia('(pointer:coarse)').matches;
 const pref = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-let want = '', wantClips = false, wantOpts = false, B = null, J = null, styles = [], busy = null, urls = [], editing = null;
+let want = '', wantClips = false, wantOpts = false, wantDo = '', B = null, J = null, styles = [], busy = null, urls = [], editing = null;
 const url = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
 const freeUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; };
 let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 4500); };
@@ -63,8 +64,11 @@ function wave(an, keep, n = 110, rg = [0, an?.duration]) {
 
 /* ---------- portada ---------- */
 const DEMO = Array.from({ length: 64 }, (_, i) => { const x = (i > 10 && i < 18) || (i > 31 && i < 42) || (i > 53 && i < 58); return `<i${x ? ' class="x"' : ''} style="height:${x ? 7 : Math.round(20 + 78 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .43)))}%"></i>`; }).join('');
+const cards = ds => `<div class="cards">${ds.map(d => `<div class="card"><button class="th" data-a="open" data-id="${d.id}" aria-label="Abrir ${esc(d.name)}">${d.thumb ? `<img alt="" src="${url(d.thumb)}">` : 'Abrir'}<span class="tag">${mmss(d.duration)}</span></button><b>${esc(d.name)}</b><span class="dim">${new Date(d.at).toLocaleDateString('es')} · ${mb(d.size)}</span><details class="more"><summary>Opciones</summary><div class="row"><button data-a="ddl" data-id="${d.id}">Descargar</button><button data-a="ren" data-id="${d.id}">Renombrar</button><button data-a="dup" data-id="${d.id}">Duplicar</button><button data-a="ddel" data-id="${d.id}">Borrar</button></div></details></div>`).join('')}</div>`;
+const drafts = async () => (await S.all('drafts').catch(() => [])).sort((a, b) => b.at - a.at);
+async function draftsView() { const ds = await drafts(); main.innerHTML = `<a class="back" href="#funciones">Todas las funciones</a><section class="lead"><h1>Mis borradores</h1>${ds.length ? '' : '<p>Aquí salen los vídeos que guardes al terminar de editarlos.</p>'}</section>${ds.length ? cards(ds) : '<a class="btn hot" href="#f-editar" style="justify-self:start">Editar un vídeo</a>'}`; }
 async function home() {
-  const ds = (await S.all('drafts').catch(() => [])).sort((a, b) => b.at - a.at);
+  const ds = await drafts();
   const soon = await CAL.next(3), back = ds.length || soon.length || G.all().length, mine = styles.some(s => s.id === 'mi-canal');
   const tile = (tag, attr, art, t, d) => `<${tag} class="tile" ${attr}><span class="art" aria-hidden="true">${art}</span><b>${t}</b><span>${d}</span></${tag}>`;
   const mini = `<i class="long"></i>${[0, 1, 2].map(i => `<i class="cut" style="--i:${i}">${frame(LOOKS[i ? i - 1 : 5].plan, ['así', 'de', 'fácil'])}</i>`).join('')}`;
@@ -83,14 +87,14 @@ async function home() {
   ${tile('a', 'href="#calendario"', `<span class="cal2">${Array.from({ length: 14 }, (_, i) => `<i class="${{ 1: 'a', 3: 'b', 6: 'a', 9: 'c', 12: 'b' }[i] || ''}"></i>`).join('')}</span>`, 'Calendario', 'Qué publicar cada día y dónde')}</div></section>
   ${PF.known() ? '' : `<div class="band"><div><h2>Enséñame tu canal y no rellenes nada</h2><p>Miro tus vídeos y saco cómo hablas, cómo montas tus guiones y cómo editas. A partir de ahí, todo sale a tu manera.</p></div><form class="meetf"><label class="field"><span>Enlace o @ de tu canal</span><input id="h-link" maxlength="200" autocapitalize="none" spellcheck="false" placeholder="youtube.com/@tucanal"></label><button type="submit" class="btn hot" data-a="uhome">Empezar</button><a href="#canal">No tengo canal, usar unos vídeos</a></form></div>`}
   ${soon.length ? `<section><div class="bar2"><h2>Lo próximo</h2><a href="#calendario">Ver calendario</a></div><div class="soon">${soon.map(i => `<div><span class="dim">${new Date(i.date + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</span>${CAL.chip(i)}</div>`).join('')}</div></section>` : ''}
-  ${ds.length ? `<section><h2>Borradores</h2><div class="cards">${ds.map(d => `<div class="card"><button class="th" data-a="open" data-id="${d.id}" aria-label="Abrir ${esc(d.name)}">${d.thumb ? `<img alt="" src="${url(d.thumb)}">` : 'Abrir'}<span class="tag">${mmss(d.duration)}</span></button><b>${esc(d.name)}</b><span class="dim">${new Date(d.at).toLocaleDateString('es')} · ${mb(d.size)}</span><details class="more"><summary>Opciones</summary><div class="row"><button data-a="ddl" data-id="${d.id}">Descargar</button><button data-a="ren" data-id="${d.id}">Renombrar</button><button data-a="dup" data-id="${d.id}">Duplicar</button><button data-a="ddel" data-id="${d.id}">Borrar</button></div></details></div>`).join('')}</div></section>` : ''}
+  ${ds.length ? `<section><h2>Borradores</h2>${cards(ds)}</section>` : ''}
   <section><div><h2>Empieza por un estilo</h2><p class="dim">Toca uno, elige tu vídeo y sale editado así.</p></div><div class="looks">${LOOKS.map(l => `<label class="lk tap${l.plan.format === '16:9' ? ' wide' : ''}" for="pick" data-look="${l.id}"><span class="stage">${frame(l.plan)}</span><b>${l.name}</b><span class="dim">${l.text}</span></label>`).join('')}</div></section>`;
   const d = $('#drop');
   d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
   d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); start(e.dataTransfer.files[0]).catch(fail); };
 }
 async function start(file, script = '') {
-  if (!file || busy) return; const clips = wantClips, opts = wantOpts; wantClips = wantOpts = false; B = null;
+  if (!file || busy) return; const clips = wantClips, opts = wantOpts, only = wantDo; wantClips = wantOpts = false; wantDo = ''; B = null;
   toast('Abriendo el vídeo…');
   E ||= await import('./engine.js');
   const src = await E.open(file);
@@ -101,6 +105,7 @@ async function start(file, script = '') {
   if (script) { const s = G.all().find(s => s.id === script); if (s) { J.kind = s.kind; J.plat = s.plat; } }
   $('#toast').classList.remove('on');
   // Lo normal: se sube y se edita solo. Las opciones salen si se piden, para sacar clips o si el vídeo es demasiado largo.
+  if (only) { J.styleId = ''; J.tool = only; J.base = { silence: { on: false }, ...(only === 'subs' ? { subs: { on: true, words: 4 } } : {}) }; return run('first', only === 'subs' ? 'Solo corrige la transcripción. No cambies nada más.' : ''); }
   if (!clips && !opts && src.duration <= (mobile ? 180 : 1200)) return run('first', AUTO);
   location.hash === '#editar' ? route() : location.hash = 'editar';
 }
@@ -237,8 +242,11 @@ async function run(kind, arg) {
     if (first && J.see) { frames = Array.from({ length: 5 }, (_, i) => J.src.duration * (.08 + i * .21)); images = await E.grab(J.src, frames, 640); }
     // El tipo de vídeo manda sobre los ritmos del estilo: un vlog no se corta como un vídeo hablado.
     const cam = J.cam ? { cam: J.cam } : {}, mix = first ? { ...(st || { name: 'Sin estilo' }), plan: { ...P.cleanPlan(kd.plan || {}, 9e9, st?.plan || P.DEFAULTS), ...(st?.plan?.fit === 'dividida' ? { fit: 'dividida' } : {}), ...(J.fit ? { fit: J.fit } : {}), ...cam, ...tg } } : st;
-    if (first || kind === 'ask') r = await AI.makePlan({ ask: arg, prev: prev?.plan, kind: kd, platform: first ? P.PLATFORMS.find(p => p.id === J.plat) : null, script: G.textOf(J.script), images, style: mix, words: J.words, an: J.an, has: { audio: !!J.src.a, music: !!media.music, logo: !!media.logo, frames, media: J.media.map(m => ({ id: m.id, nombre: m.name, tipo: m.file.type.split('/')[0] })) }, signal: ctl.signal });
+    const base = first ? J.base : null; if (first) J.base = null;
+    if (base && !base.subs) r = { plan: P.cleanPlan(base, J.an.duration), summary: ['Tu vídeo tal cual, listo para retocar'], unsupported: [], note: '' };
+    else if (first || kind === 'ask') r = await AI.makePlan({ ask: arg, prev: prev?.plan, kind: kd, platform: first ? P.PLATFORMS.find(p => p.id === J.plat) : null, script: G.textOf(J.script), images, style: mix, words: J.words, an: J.an, has: { audio: !!J.src.a, music: !!media.music, logo: !!media.logo, frames, media: J.media.map(m => ({ id: m.id, nombre: m.name, tipo: m.file.type.split('/')[0] })) }, signal: ctl.signal });
     else r = { plan: P.cleanPlan(arg.plan || prev.plan, J.an.duration), summary: arg.summary, unsupported: [], note: '' };
+    if (base?.subs) { r.plan = P.cleanPlan(base, J.an.duration); r.summary = ['Subtítulos puestos, sin cortar nada']; }
     if (r.plan.subs.on && !J.words.length) r.summary = r.summary?.filter(x => !/subt[ií]tul/i.test(x));
     if (r.plan.subs.on && !J.words.length) r.note = [r.note, J.wnote].filter(Boolean).join(' ');
     if (first && tg) Object.assign(r.plan, tg); if (first && J.fit) r.plan.fit = J.fit; if (first && J.cam) r.plan.cam = { ...J.cam };
@@ -429,10 +437,14 @@ async function settings() {
 async function route() {
   if (busy) return;
   const h = location.hash.slice(1) || 'inicio'; freeUrls(); scrollTo(0, 0);
-  document.querySelectorAll('#nav a').forEach(a => a.hash.slice(1) === ({ estilo: 'canal', estilos: 'canal', guion: 'guiones', clips: 'inicio', editar: 'inicio', resultado: 'inicio', portada: 'inicio' }[h] || h) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('#nav a,.gear').forEach(a => a.hash.slice(1) === ({ estilo: 'canal', estilos: 'canal', guion: 'guiones', clips: 'inicio', editar: 'inicio', resultado: 'inicio', portada: 'funciones', borradores: 'funciones', tendencias: 'guiones', escribir: 'guiones' }[h] || (h.startsWith('f-') ? 'funciones' : h)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (h === 'editar' && (B?.base || J)?.src) { if (B) J = B.base; return editor(); }
   if (h === 'resultado' && J?.hi >= 0) return result();
   if (h === 'clips' && B) return clipsView();
+  if (h === 'funciones') return FN.list();
+  if (h === 'borradores') return draftsView();
+  if (h === 'tendencias' || h === 'escribir') { G.mode(h === 'escribir' ? 'idea' : 'trends'); history.replaceState(null, '', '#guiones'); return G.view(); }
+  if (h.startsWith('f-') && await FN.page(h.slice(2))) return;
   if (h === 'portada') return CV.view();
   if (h === 'canal') return PF.view();
   if (h === 'calendario') return CAL.view();
@@ -497,6 +509,7 @@ const A = {
   wipe: async () => { if (await ask('¿Borrar todos tus datos?', 'Se eliminan todos los borradores, guiones, estilos y el calendario de este dispositivo.', 'Borrar todo')) { await S.wipe(); G.reset(); CAL.reset(); PF.reset(); B = null; await G.load(); J?.src?.dispose(); J = null; await loadStyles(); toast('Todo borrado'); route(); } },
 };
 const G = makeScripts({ $, main, S, AI, esc, toast, ask, ico, I, uid, start: (f, id) => start(f, id), plan: o => CAL.add(o) });
+const FN = makeFuncs({ main, ico, sampler: AI.sampler, style: () => styles.some(s => s.id === 'mi-canal') });
 const engine = async () => E ||= await import('./engine.js');
 const CV = makeCover({ $, main, AI, esc, toast, url, ico, I, download, engine, wait }), CAL = makeCalendar({ $, main, S, AI, esc, toast, ask, uid, download, wait, G });
 const PF = makeProfile({ $, main, S, AI, G, esc, toast, ico, I, frame, study, analyse, engine, fail, wait, styles: () => styles, editStyle: id => A.sedit({ dataset: { id } }),
@@ -504,7 +517,7 @@ const PF = makeProfile({ $, main, S, AI, G, esc, toast, ico, I, frame, study, an
   saveStyle: async ({ f, look }) => { const o = styles.find(s => s.id === 'mi-canal'), s = o ? structuredClone(o) : { id: 'mi-canal', name: 'Mi estilo', instr: '', always: '', never: '', look: true, plan: structuredClone(P.DEFAULTS), def: !styles.some(s => s.def) }; applyLook(s, f, look); await S.put('styles', s); await loadStyles(); } });
 Object.assign(A, G.actions, CV.actions, CAL.actions, PF.actions, { voz: b => PF.fromWords(b, J.name, J.words) });
 const loadStyles = async () => { styles = (await S.all('styles').catch(() => [])).map(s => ({ ...s, plan: P.cleanPlan(s.plan, 9e9) })).sort((a, b) => a.name.localeCompare(b.name)); };
-document.addEventListener('click', e => { const lk = e.target.closest('[data-look]'); if (lk) { want = lk.dataset.look; wantClips = false; } else if (e.target.closest('[data-clips]')) { want = ''; wantClips = true; } else if (e.target.closest('#drop') && e.target.id !== 'pick') { want = ''; wantClips = false; } wantOpts = !!e.target.closest('[data-opts]') || (wantOpts && e.target.id === 'pick'); if (wantOpts && e.target.id !== 'pick') { want = ''; wantClips = false; } const b = e.target.closest('[data-a]'); if (b) Promise.resolve().then(() => A[b.dataset.a](b)).catch(fail); });
+document.addEventListener('click', e => { const od = e.target.closest('[data-do]'); if (od) { wantDo = od.dataset.do; want = ''; wantClips = false; } else if (e.target.id !== 'pick') wantDo = ''; const lk = e.target.closest('[data-look]'); if (lk) { want = lk.dataset.look; wantClips = false; } else if (e.target.closest('[data-clips]')) { want = ''; wantClips = true; } else if (e.target.closest('#drop') && e.target.id !== 'pick') { want = ''; wantClips = false; } wantOpts = !!e.target.closest('[data-opts]') || (wantOpts && e.target.id === 'pick'); if (wantOpts && e.target.id !== 'pick') { want = ''; wantClips = false; } const b = e.target.closest('[data-a]'); if (b) Promise.resolve().then(() => A[b.dataset.a](b)).catch(fail); });
 document.addEventListener('input', e => { if (/^[gk]-/.test(e.target.id)) G.input(e.target); if (/^p-/.test(e.target.id)) CV.input(e.target); if (e.target.dataset.cl) clipInput(e.target); if (e.target.id === 'instr') J.instr = e.target.value; if (e.target.id === 'chg') J.pend = e.target.value; });
 document.addEventListener('change', e => {
   const t = e.target, f = t.files?.[0]; if (t.name === 'style') J.styleId = t.value; if (t.name === 'plat') J.plat = t.value; if (t.name === 'kind') J.kind = t.value; if (t.id === 'scr') J.script = t.value; if (t.id === 'see') J.see = t.checked;
