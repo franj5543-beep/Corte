@@ -31,7 +31,7 @@ Para quitar a alguien, bórralo de `CLIENTES` y reinicia.
 `npm run uso` muestra lo que ha gastado cada cliente por mes en tokens y búsquedas. No se guarda lo que escriben.
 
 ## Demo en Render
-`render.yaml` ya lo configura todo. Con el proyecto en un repositorio de GitHub: en Render, New, Blueprint, eliges el repositorio y rellenas `CODIGO_DEMO` y `ANTHROPIC_API_KEY`. En el plan gratuito la web se duerme si nadie la usa y tarda un poco en despertar; el consumo queda en los registros de Render.
+`render.yaml` ya lo configura todo. Con el proyecto en un repositorio de GitHub: en Render, New, Blueprint, eliges el repositorio y rellenas `CODIGO_DEMO`. Así funciona gratis con la edición básica. Para guiones, tendencias y «Mi canal», añade después `ANTHROPIC_API_KEY` en Environment. En el plan gratuito la web se duerme si nadie la usa y tarda un poco en despertar; el consumo queda en los registros de Render.
 
 ## Partes
 - `site/`: la app. `plan.js` decide los cortes, `engine.js` monta el vídeo, `ai.js` tiene las instrucciones para Claude.

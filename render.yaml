@@ -8,7 +8,5 @@ services:
     envVars:
       - key: CODIGO_DEMO
         sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
       - key: LIMITE_DIA
         value: "80"
