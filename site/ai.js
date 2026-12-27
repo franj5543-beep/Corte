@@ -1,5 +1,5 @@
 // Claude decide el plan de edición. Recibe texto y tiempos, nunca el vídeo.
-import { PLATFORMS, KINDS, cleanPlan, localRules, fillers, localClips, DEFAULTS } from './plan.js';
+import { PLATFORMS, KINDS, describe, cleanPlan, localRules, fillers, localClips, DEFAULTS } from './plan.js';
 let sp;
 export const sampler = () => sp ||= (globalThis.claude?.use ? globalThis.claude.use('sample').catch(() => null) : Promise.resolve(null));
 const SPEC = `Ajustes disponibles (JSON):
@@ -26,7 +26,7 @@ export async function makePlan({ ask, base, prev, style, words, an, has, kind, p
     for (const t of prev ? [ask] : [style?.builtin ? '' : style?.instr, style?.always, ask]) if (t) { const r = localRules(t, p); p = r.plan; did.push(...r.did); }
     if (!prev && style?.never) for (const w of ['silencios', 'subtítulos', 'zoom', 'música']) if (style.never.toLowerCase().includes(w.slice(0, 5)) && !ask.toLowerCase().includes(w.slice(0, 5))) p = localRules((w === 'silencios' ? 'no cortes ' : 'sin ') + w, p).plan;
     if (/muletilla|repeti|error/i.test(ask)) { const f = fillers(words); if (f.length) { p = { ...p, remove: [...p.remove, ...f] }; did.push('muletillas y palabras repetidas fuera'); } }
-    return { plan: cleanPlan(p, an.duration), summary: did.length ? did : ['Montaje básico'], unsupported: [], note: why };
+    return { plan: cleanPlan(p, an.duration), summary: [...new Set([...describe(cleanPlan(p, an.duration)), ...did.filter(d => d !== 'silencios fuera')])].slice(0, 7), unsupported: [], note: why };
   };
   if (!sample) return local('Edición básica: Claude no está disponible aquí, así que solo entiendo órdenes sencillas.');
   const tr = words.length ? words.map((w, i) => `${i} ${w.s.toFixed(2)} ${w.t}`).join('\n').slice(0, 90000) : '(sin transcripción)';

@@ -13,7 +13,7 @@ const mb = b => b > 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.
 const mobile = matchMedia('(pointer:coarse)').matches;
 const pref = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-let want = '', wantClips = false, B = null, J = null, styles = [], busy = null, urls = [], editing = null;
+let want = '', wantClips = false, wantOpts = false, B = null, J = null, styles = [], busy = null, urls = [], editing = null;
 const url = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
 const freeUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; };
 let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 4500); };
@@ -65,12 +65,17 @@ function wave(an, keep, n = 110, rg = [0, an?.duration]) {
 const DEMO = Array.from({ length: 64 }, (_, i) => { const x = (i > 10 && i < 18) || (i > 31 && i < 42) || (i > 53 && i < 58); return `<i${x ? ' class="x"' : ''} style="height:${x ? 7 : Math.round(20 + 78 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .43)))}%"></i>`; }).join('');
 async function home() {
   const ds = (await S.all('drafts').catch(() => [])).sort((a, b) => b.at - a.at);
-  const soon = await CAL.next(3), back = ds.length || soon.length || G.all().length;
+  const soon = await CAL.next(3), back = ds.length || soon.length || G.all().length, mine = styles.some(s => s.id === 'mi-canal');
   const tile = (tag, attr, art, t, d) => `<${tag} class="tile" ${attr}><span class="art" aria-hidden="true">${art}</span><b>${t}</b><span>${d}</span></${tag}>`;
   const mini = `<i class="long"></i>${[0, 1, 2].map(i => `<i class="cut" style="--i:${i}">${frame(LOOKS[i ? i - 1 : 5].plan, ['así', 'de', 'fácil'])}</i>`).join('')}`;
-  main.innerHTML = `<label class="hero${back ? ' small' : ''}" id="drop"><div class="say"><h1>${back ? '¿Qué editamos hoy?' : 'De la idea al vídeo listo para publicar'}</h1><p>${back ? 'Sube un vídeo, elige el estilo y listo.' : 'Corte escribe tus guiones con lo que funciona en tu nicho y edita tus vídeos para TikTok, Instagram, YouTube y Twitch.'}</p><span class="btn">${ico(I.up)}Editar un vídeo</span><small>Se edita en tu dispositivo. El vídeo no se sube a ningún sitio.</small></div>
+  main.innerHTML = `<label class="hero${back ? ' small' : ''}" id="drop"><div class="say"><h1>${back ? '¿Qué editamos hoy?' : 'De la idea al vídeo listo para publicar'}</h1><p>${back ? 'Sube un vídeo y te lo devuelvo editado.' : 'Sube un vídeo y Corte lo edita solo: quita silencios, pone subtítulos y te lo deja listo para descargar.'}</p><span class="btn">${ico(I.up)}Editar un vídeo</span><small>Se edita en tu dispositivo. El vídeo no se sube a ningún sitio.</small></div>
   <div class="demo" aria-hidden="true"><div class="raw"><svg viewBox="-55 12 200 113" preserveAspectRatio="xMidYMid slice"><use href="#creator"/></svg><span>En bruto 4:12</span></div><div class="phone">${frame(LOOKS[0].plan, ['así', 'queda', 'editado'], true)}<span class="tag">Editado 1:38</span></div></div>
   <div class="wave demo-w" aria-hidden="true">${DEMO}</div><input type="file" id="pick" accept="video/*,.mov,.mp4,.webm,.mkv"></label>
+  <section class="ways"><h2>¿Cómo lo edito?</h2><div>
+  <article><h3>Que decida Corte</h3><p>Subes el vídeo y yo elijo los cortes, los subtítulos y el ritmo.</p><label class="btn hot" for="pick" data-look="look-viral">Subir y editar</label></article>
+  ${mine ? `<article><h3>Con mi estilo</h3><p>Lo edito como los vídeos tuyos que ya me enseñaste.</p><label class="btn hot" for="pick" data-look="mi-canal">Subir y editar</label><label class="btn">Enseñarte otros vídeos<input type="file" id="u-home" accept="video/*,.mov,.mp4,.webm" multiple></label></article>`
+    : `<article><h3>Con mi estilo</h3><p>Enséñame unos vídeos tuyos ya editados y copio cómo los haces. Solo una vez.</p><label class="btn">Enseñar mis vídeos<input type="file" id="u-home" accept="video/*,.mov,.mp4,.webm" multiple></label><small class="dim">No salen de tu dispositivo. Si hay IA, recibe lo que dices en ellos y unos fotogramas.</small></article>`}</div>
+  <p class="dim">Cuando esté hecho puedes añadir, quitar o pedirme cambios.</p><p class="opts"><label for="pick" data-opts>Prefiero elegir las opciones antes</label></p></section>
   <section><h2>${back ? 'Más cosas que puedes hacer' : 'Todo lo que rodea a un vídeo, en un sitio'}</h2><div class="tiles">
   ${tile('label', 'for="pick" data-clips', mini, 'Clips de un directo', 'Sube un vídeo largo y salen varios cortos')}
   ${tile('a', 'href="#guiones"', '<span class="pg"><b>Gancho</b>Llevas años haciendo mal el arroz.</span>', 'Guiones', 'Con tendencias de tu nicho o con tu idea')}
@@ -79,13 +84,13 @@ async function home() {
   ${PF.known() ? '' : `<div class="band"><div><h2>Enséñame tu canal y no rellenes nada</h2><p>Miro tus vídeos y saco cómo hablas, cómo montas tus guiones y cómo editas. A partir de ahí, todo sale a tu manera.</p></div><form class="meetf"><label class="field"><span>Enlace o @ de tu canal</span><input id="h-link" maxlength="200" autocapitalize="none" spellcheck="false" placeholder="youtube.com/@tucanal"></label><button type="submit" class="btn hot" data-a="uhome">Empezar</button><a href="#canal">No tengo canal, usar unos vídeos</a></form></div>`}
   ${soon.length ? `<section><div class="bar2"><h2>Lo próximo</h2><a href="#calendario">Ver calendario</a></div><div class="soon">${soon.map(i => `<div><span class="dim">${new Date(i.date + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</span>${CAL.chip(i)}</div>`).join('')}</div></section>` : ''}
   ${ds.length ? `<section><h2>Borradores</h2><div class="cards">${ds.map(d => `<div class="card"><button class="th" data-a="open" data-id="${d.id}" aria-label="Abrir ${esc(d.name)}">${d.thumb ? `<img alt="" src="${url(d.thumb)}">` : 'Abrir'}<span class="tag">${mmss(d.duration)}</span></button><b>${esc(d.name)}</b><span class="dim">${new Date(d.at).toLocaleDateString('es')} · ${mb(d.size)}</span><details class="more"><summary>Opciones</summary><div class="row"><button data-a="ddl" data-id="${d.id}">Descargar</button><button data-a="ren" data-id="${d.id}">Renombrar</button><button data-a="dup" data-id="${d.id}">Duplicar</button><button data-a="ddel" data-id="${d.id}">Borrar</button></div></details></div>`).join('')}</div></section>` : ''}
-  <section><div><h2>Empieza por un estilo</h2><p class="dim">Toca uno y elige tu vídeo. Después cambias lo que quieras escribiéndolo.</p></div><div class="looks">${LOOKS.map(l => `<label class="lk tap${l.plan.format === '16:9' ? ' wide' : ''}" for="pick" data-look="${l.id}"><span class="stage">${frame(l.plan)}</span><b>${l.name}</b><span class="dim">${l.text}</span></label>`).join('')}</div></section>`;
+  <section><div><h2>Empieza por un estilo</h2><p class="dim">Toca uno, elige tu vídeo y sale editado así.</p></div><div class="looks">${LOOKS.map(l => `<label class="lk tap${l.plan.format === '16:9' ? ' wide' : ''}" for="pick" data-look="${l.id}"><span class="stage">${frame(l.plan)}</span><b>${l.name}</b><span class="dim">${l.text}</span></label>`).join('')}</div></section>`;
   const d = $('#drop');
   d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
   d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); start(e.dataTransfer.files[0]).catch(fail); };
 }
 async function start(file, script = '') {
-  if (!file) return; const clips = wantClips; wantClips = false; B = null;
+  if (!file || busy) return; const clips = wantClips, opts = wantOpts; wantClips = wantOpts = false; B = null;
   toast('Abriendo el vídeo…');
   E ||= await import('./engine.js');
   const src = await E.open(file);
@@ -94,8 +99,12 @@ async function start(file, script = '') {
   J = { file, src, poster, name: (file.name || 'Vídeo').replace(/\.[^.]+$/, ''), instr: J?.pendingInstr || '', styleId: want || styles.find(s => s.def)?.id || 'look-viral', music: null, hist: [], hi: -1, kind: clips || want === 'look-directo' ? 'gaming' : 'hablado', plat: '', script, srcId: uid(), media: [], cam: { ...P.DEFAULTS.cam }, mode: clips ? 'clips' : 'uno', co: { n: 5, len: '30-60', from: 0, to: Math.min(Math.ceil(src.duration / 60), mobile ? 20 : 120) } };
   if (clips) J.styleId = 'look-directo';
   if (script) { const s = G.all().find(s => s.id === script); if (s) { J.kind = s.kind; J.plat = s.plat; } }
-  $('#toast').classList.remove('on'); location.hash === '#editar' ? route() : location.hash = 'editar';
+  $('#toast').classList.remove('on');
+  // Lo normal: se sube y se edita solo. Las opciones salen si se piden, para sacar clips o si el vídeo es demasiado largo.
+  if (!clips && !opts && src.duration <= (mobile ? 180 : 1200)) return run('first', AUTO);
+  location.hash === '#editar' ? route() : location.hash = 'editar';
 }
+const AUTO = 'Déjalo listo para publicar: quita silencios, errores, tomas repetidas y muletillas claras. No quites nada que aporte.';
 
 /* ---------- editar ---------- */
 const shape = f => { const r = P.FORMATS[f] || 1.2, h = r > 1 ? 30 / r : 30, w = h * r; return `<i class="shp" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px"></i>`; };
@@ -297,7 +306,7 @@ function result() {
   main.innerHTML = `${J.clip != null && B ? '<a class="back" href="#clips">Volver a los clips</a>' : ''}<div class="two res"><section class="stick"><div class="screen"><video id="v" controls playsinline src="${url(h.out.blob)}"></video></div><div class="row"><button data-a="cmp" class="grow">Ver original</button><button data-a="undo" aria-label="Deshacer" title="Deshacer"${J.hi < 1 ? ' disabled' : ''}>${ico(I.undo)}</button><button data-a="redo" aria-label="Rehacer" title="Rehacer"${J.hi >= J.hist.length - 1 ? ' disabled' : ''}>${ico(I.redo)}</button></div></section>
   <section><div><h1 class="big-n">${mmss(rg[1] - rg[0])} → ${mmss(h.out.duration)}</h1><p class="dim">${esc(J.name)}${pf ? ' · ' + pf.name : ''} · ${h.out.w}×${h.out.h} · ${mb(h.out.blob.size)}</p></div>
   <div class="wave" role="img" aria-label="Audio del original: en rojo lo que se queda, apagado lo que se ha cortado">${wave(J.an, h.out.keep, 110, rg)}</div>
-  <button class="hot big" data-a="dl">${ico(I.down)}Descargar</button><div class="row"><button class="grow" data-a="save">${J.saved ? 'Guardado' : 'Guardar en borradores'}</button><button class="grow" data-a="cover">Hacer la portada</button><button data-a="trash">${ico(I.bin)}Borrar</button></div>
+  <button class="hot big" data-a="dl">${ico(I.down)}Descargar</button><div class="row"><button class="grow" data-a="save">${J.saved ? 'Guardado' : 'Guardar en borradores'}</button><button class="grow" data-a="cover">Hacer la portada</button>${J.src && J.clip == null ? '<a class="btn grow" href="#editar">Probar otro estilo</a>' : ''}<button data-a="trash">${ico(I.bin)}Borrar</button></div>
   ${h.summary?.length ? li(h.summary) : ''}${h.unsupported?.length ? `<div class="note"><b>No he podido hacer esto</b>${li(h.unsupported)}</div>` : ''}${h.note ? `<p class="note">${esc(h.note)}</p>` : ''}${over ? `<p class="note">${over.name} suele admitir hasta ${over.max < 120 ? over.max + ' segundos' : over.max / 60 + ' minutos'} y este vídeo dura ${mmss(h.out.duration)}. Pide «déjalo en ${over.max} segundos» si te hace falta.</p>` : ''}
   ${!G.data().said?.length && J.clip == null && J.words?.length > 25 ? `<div class="note"><p>¿Hablas tú en este vídeo? Puedo aprender de él para que tus guiones suenen a ti.</p><div class="row" style="margin-top:10px"><button data-a="voz">Sí, aprender de mi voz</button></div></div>` : ''}
   ${J.learn ? `<div class="note"><p>¿Quieres que tu estilo «${esc(styleOf().name)}» recuerde este cambio?</p><div class="row" style="margin-top:10px"><button data-a="learn">Sí, recordarlo</button><button class="bare" data-a="nolearn">No</button></div></div>` : ''}
@@ -490,11 +499,12 @@ const PF = makeProfile({ $, main, S, AI, G, esc, toast, ico, I, frame, study, an
   saveStyle: async ({ f, look }) => { const o = styles.find(s => s.id === 'mi-canal'), s = o ? structuredClone(o) : { id: 'mi-canal', name: 'Mi estilo', instr: '', always: '', never: '', look: true, plan: structuredClone(P.DEFAULTS), def: !styles.some(s => s.def) }; applyLook(s, f, look); await S.put('styles', s); await loadStyles(); } });
 Object.assign(A, G.actions, CV.actions, CAL.actions, PF.actions, { voz: b => PF.fromWords(b, J.name, J.words) });
 const loadStyles = async () => { styles = (await S.all('styles').catch(() => [])).map(s => ({ ...s, plan: P.cleanPlan(s.plan, 9e9) })).sort((a, b) => a.name.localeCompare(b.name)); };
-document.addEventListener('click', e => { const lk = e.target.closest('[data-look]'); if (lk) { want = lk.dataset.look; wantClips = false; } else if (e.target.closest('[data-clips]')) { want = ''; wantClips = true; } else if (e.target.closest('#drop') && e.target.id !== 'pick') { want = ''; wantClips = false; } const b = e.target.closest('[data-a]'); if (b) Promise.resolve().then(() => A[b.dataset.a](b)).catch(fail); });
+document.addEventListener('click', e => { const lk = e.target.closest('[data-look]'); if (lk) { want = lk.dataset.look; wantClips = false; } else if (e.target.closest('[data-clips]')) { want = ''; wantClips = true; } else if (e.target.closest('#drop') && e.target.id !== 'pick') { want = ''; wantClips = false; } wantOpts = !!e.target.closest('[data-opts]') || (wantOpts && e.target.id === 'pick'); if (wantOpts && e.target.id !== 'pick') { want = ''; wantClips = false; } const b = e.target.closest('[data-a]'); if (b) Promise.resolve().then(() => A[b.dataset.a](b)).catch(fail); });
 document.addEventListener('input', e => { if (/^[gk]-/.test(e.target.id)) G.input(e.target); if (/^p-/.test(e.target.id)) CV.input(e.target); if (e.target.dataset.cl) clipInput(e.target); if (e.target.id === 'instr') J.instr = e.target.value; if (e.target.id === 'chg') J.pend = e.target.value; });
 document.addEventListener('change', e => {
   const t = e.target, f = t.files?.[0]; if (t.name === 'style') J.styleId = t.value; if (t.name === 'plat') J.plat = t.value; if (t.name === 'kind') J.kind = t.value; if (t.id === 'scr') J.script = t.value; if (t.id === 'see') J.see = t.checked;
   if (/^[gk]-/.test(t.id) || t.name === 'g-mode') return G.changed(t).catch(fail);
+  if (t.id === 'u-home') return t.files.length ? PF.teach([...t.files]).catch(fail) : undefined;
   if (/^u-/.test(t.id)) return PF.changed(t);
   if (/^p-/.test(t.id) || t.name === 'p-fmt') return CV.changed(t)?.catch(fail);
   if (t.name === 'mode') { keepEd(); J.mode = t.value; if (J.mode === 'clips' && J.kind === 'hablado') J.kind = 'gaming'; const y = scrollY; editor(); scrollTo(0, y); return $(`[name=mode][value=${J.mode}]`).focus(); }

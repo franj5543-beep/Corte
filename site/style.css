@@ -134,3 +134,8 @@ button,.btn{transition:background .15s,transform .1s}button:active,.btn:active{t
 .meet{display:grid;gap:16px;background:var(--hot);color:var(--on);border-radius:22px;padding:24px;justify-items:start}.meet p{margin:6px 0 0}.meet .btn{background:var(--on);color:var(--hot)}@media(min-width:760px){.meet{grid-template-columns:1fr auto;align-items:center}}
 .meetf{display:grid;gap:12px;width:100%;max-width:420px}.meetf input{background:#fff;color:#23101a;border-color:#23101a}.meetf a{color:inherit;padding:8px 0;justify-self:start}.meetf .btn{justify-self:start}
 .work.solo{display:block;max-width:640px;margin-inline:auto;width:100%;padding-top:4vh}
+.opts{margin:0;text-align:center}.opts label{display:inline-block;padding:12px;color:var(--dim);text-decoration:underline;cursor:pointer}.opts label:hover{color:var(--ink)}
+@media(max-width:700px){.res .screen video{max-height:34vh}}
+.ways>div{display:grid;gap:14px}.ways article{display:grid;gap:12px;align-content:start;justify-items:start;background:var(--up);border-radius:22px;padding:22px}.ways article h3{font-size:22px;margin:0}.ways article p{margin:0;max-width:38ch}.ways .opts{text-align:left}.ways .opts label{padding-left:0}
+@media(min-width:760px){.ways>div{grid-template-columns:1fr 1fr}}
+.ways .btn:not(.hot){background:var(--up2)}

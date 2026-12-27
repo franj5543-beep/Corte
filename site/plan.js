@@ -17,6 +17,8 @@ export const PLATFORMS = [
   { id: 'twitch', name: 'Twitch', format: '16:9', re: /twitch/ },
 ];
 // visual: el interés está en la imagen y no en lo que se dice.
+// Cuenta en palabras sencillas lo que hace un plan, para cuando no hay IA que lo explique.
+export const describe = p => [p.silence.on && 'silencios recortados', p.subs.on && 'subtítulos puestos', p.zoom.on && 'zooms suaves', p.format !== 'original' && 'formato ' + p.format].filter(Boolean);
 export const KINDS = [
   { id: 'hablado', name: 'Hablando a cámara', hint: 'Persona hablando a cámara. Lo importante es lo que dice: fuera pausas, errores y repeticiones.' },
   { id: 'tutorial', name: 'Tutorial', hint: 'Tutorial paso a paso. No quites ningún paso. Añade rótulos cortos con cada paso.', plan: { silence: { on: true, max: .6 } } },

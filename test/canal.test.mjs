@@ -21,7 +21,7 @@ await p.click('#u-fix summary');await p.fill('#g-tone','Con mucho humor');
 await p.click('[data-a=uidea] >> nth=0');await p.waitForSelector('.blocks');const g=await p.evaluate(()=>C.at(-1));assert.ok(g.t.includes('Por qué el cielo es azul')&&g.t.includes('Así habla en sus vídeos')&&g.t.includes('meteorol')&&g.t.includes('Con mucho humor')&&g.t.includes('60 segundos'),'guion con voz');
 await p.reload();await p.click('nav >> text=Guiones');await p.waitForSelector('text=Escribo como tú hablas');await over('guiones');await shot('k5');assert.match(await p.textContent('#g-more summary'),/Shorts, 1 minuto/);
 // estilo aprendido y elegido solo
-await p.click('nav >> text=Inicio');await p.waitForSelector('.tiles');assert.equal(await p.locator('.meetf').count(),0);await p.setInputFiles('#pick',TT+'es.mp4');await p.waitForSelector('#instr');assert.equal(await p.locator('[name=style]:checked').inputValue(),'mi-canal');
+await p.click('nav >> text=Inicio');await p.waitForSelector('.tiles');assert.equal(await p.locator('.meetf').count(),0);await p.click('[data-opts]');await p.setInputFiles('#pick',TT+'es.mp4');await p.waitForSelector('#instr');assert.equal(await p.locator('[name=style]:checked').inputValue(),'mi-canal');
 // no es mi canal: se olvida lo de internet, pero no lo corregido
 await p.click('nav >> text=Mi canal');await p.click('[data-a=unot]');await p.waitForSelector('h1:has-text("Así es tu canal")');assert.ok(!(await p.evaluate(()=>C.at(-1).t)).includes('Ciencia Ya'));assert.ok((await p.textContent('.me')).includes('Con mucho humor'));
 await p.setViewportSize({width:1280,height:900});await over('pc');await shot('k6');await p.goto('http://localhost:8132/#inicio');

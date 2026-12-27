@@ -27,8 +27,8 @@ export function makeProfile(x) {
   }
   // Junta lo aprendido sin pisar lo que la persona haya corregido a mano.
   async function keep(r) { const c = ch(), o = { ...r }; for (const k of Object.keys(c.mine || {})) if (c[k]) delete o[k]; for (const k of ['niche', 'audience', 'tone', 'country', 'followers']) if (!o[k]) delete o[k]; await G.set(o); G.prefs(r); }
-  async function learn() {
-    link = $('#u-link').value.trim(); look = $('#u-look').checked;
+  async function learn(quick) {
+    if (quick) { link = ''; look = true; } else { link = $('#u-link').value.trim(); look = $('#u-look').checked; }
     const c = ch(), vids = files.filter(f => !isImg(f)).slice(0, 8), caps = files.filter(isImg).slice(0, 3);
     if (!vids.length && !caps.length && !link) { toast('Elige unos vídeos o pon el enlace de tu canal.'); return $('#u-link').focus(); }
     if (!vids.length && caps.length && !link && !look) return toast('Para leer las capturas, deja marcada la casilla.');
@@ -58,10 +58,11 @@ export function makeProfile(x) {
       return true;
     });
     if (done === false) toast(miss ? miss + ' Elige unos vídeos tuyos o una captura del perfil.' : 'No he podido sacar nada. Prueba con unos vídeos tuyos.');
-    if (done) { files = []; open = false; toast('Ya conozco tu canal'); }
+    if (done) { files = []; open = false; toast(quick ? 'Ya tengo tu estilo. Ahora sube el vídeo que quieras editar.' : 'Ya conozco tu canal'); }
   }
   return {
     view, known,
+    teach: fs => { files = fs; return learn(true); },
     // Aprende de un vídeo que se acaba de editar, sin volver a subir nada.
     async fromWords(b, name, words) { return wait(b, async signal => { const c = ch(), said = [{ name, text: words.map(w => w.t).join(' ').slice(0, 3000) }, ...(c.said || []).filter(s => s.name !== name)].slice(0, 8); const r = await AI.readChannel({ web: c.web, said, stats: null, caps: [], images: [], old: { stats: c.stats }, signal }); await keep({ ...r.channel, said, miss: '' }); location.hash = 'canal'; }); },
     changed(t) { if (t.id === 'u-files') { files = [...t.files]; $('#u-n').innerHTML = `<b>${count()}</b>`; } else if (t.id === 'u-look') look = t.checked; },
