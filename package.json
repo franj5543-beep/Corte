@@ -1,0 +1,28 @@
+{
+  "name": "corte",
+  "version": "1.0.0",
+  "description": "Guiones y edición automática de vídeo",
+  "scripts": {
+    "start": "node servidor.mjs",
+    "test": "node --test test/plan.test.mjs",
+    "codigo": "node servidor.mjs codigo",
+    "uso": "node servidor.mjs uso",
+    "postinstall": "node librerias.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@mediabunny/aac-encoder": "^1.66.7",
+    "mediabunny": "^1.66.7"
+  }
+}

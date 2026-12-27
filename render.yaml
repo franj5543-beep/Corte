@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: corte-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /salud
+    envVars:
+      - key: CODIGO_DEMO
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: LIMITE_DIA
+        value: "80"

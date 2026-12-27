@@ -1,0 +1,10 @@
+node_modules/
+datos/
+big/
+.env
+test/*.png
+test/*.mp4
+test/*.webm
+test/*.mp3
+__pycache__/
+site/lib/transformers.js
