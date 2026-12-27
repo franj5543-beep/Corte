@@ -1,8 +1,9 @@
 // Entrada de la versión propia: pide el código de acceso una vez y abre la app.
 window.CORTE = true;
+document.documentElement.classList.add('sin-ia'); // hasta saber si hay IA, no se enseña nada que la use
 navigator.serviceWorker?.register('/sw.js').catch(() => { });
 const mem = { get: () => { try { return localStorage.getItem('corte-dentro'); } catch { return ''; } }, set: v => { try { localStorage.setItem('corte-dentro', v); } catch { } } };
-const main = document.querySelector('#main'), nav = document.querySelector('#nav');
+const main = document.querySelector('#main'), nav = { set hidden(v) { document.querySelectorAll('#nav,.gear').forEach(e => { e.hidden = v; }); } };
 const open = () => { nav.hidden = false; import('./app.js'); };
 async function gate(msg = '') {
   nav.hidden = true;

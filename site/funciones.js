@@ -25,17 +25,18 @@ export const FUNCS = [
     p('borradores', 'Mis borradores', 'Los vídeos que has guardado', '<path d="M6 4h12v16l-6-4-6 4z"/>', { href: '#borradores' }),
   ]],
 ];
-export function makeFuncs({ main, ico, sampler, style }) {
+export function makeFuncs({ main, ico, ia, style }) {
   return {
     async list() {
-      const ai = !!await sampler();
-      main.innerHTML = `<section class="lead"><h1>Todo lo que puedes hacer</h1><p>Cada cosa tiene su apartado. Si solo quieres un vídeo editado, empieza por el primero.</p></section>${FUNCS.map(([t, a]) => `<section><h2>${t}</h2><div class="funcs">${a.map(f => `<a href="${f.href}">${ico(f.icon, 26)}<span><b>${f.name}</b><small>${f.text}${f.ai && !ai ? '. Necesita la IA' : ''}</small></span></a>`).join('')}</div></section>`).join('')}`;
+      const L = FUNCS.map(([t, a]) => [t, a.filter(f => ia() || !f.ai)]).filter(g => g[1].length);
+      main.innerHTML = `<section class="lead"><h1>Todo lo que puedes hacer</h1><p>Cada cosa tiene su apartado. Si solo quieres un vídeo editado, empieza por el primero.</p></section>${L.map(([t, a]) => `<section><h2>${t}</h2><div class="funcs">${a.map(f => `<a href="${f.href}">${ico(f.icon, 26)}<span><b>${f.name}</b><small>${f.text}</small></span></a>`).join('')}</div></section>`).join('')}`;
     },
     async page(id) {
-      const f = FUNCS.flatMap(g => g[1]).find(f => f.id === id && f.does); if (!f) return false;
-      const off = f.ai && !await sampler(), mine = id === 'estilo' && style(), file = t => `<label class="btn${mine ? '' : ' hot big'}">${t}<input type="file" id="u-home" accept="video/*,.mov,.mp4,.webm" multiple></label>`;
-      main.innerHTML = `<a class="back" href="#funciones">Todas las funciones</a><section class="lead fn"><h1>${f.name}</h1><ul class="sum">${f.does.map(d => `<li>${d}</li>`).join('')}</ul>
-      ${off ? '<p class="note">Este apartado necesita la IA y aquí todavía no está activada.</p>' : `<div class="row">${id === 'estilo' ? (mine ? '<label class="btn hot big" for="pick" data-look="mi-canal">Subir y editar</label>' + file('Enseñarte otros vídeos') : file('Enseñar mis vídeos')) : `<label class="btn hot big" for="pick" ${f.attr}>${f.btn}</label>`}</div>`}
+      const f = FUNCS.flatMap(g => g[1]).find(f => f.id === id && f.does && (ia() || !f.ai)); if (!f) return false;
+      const mine = id === 'estilo' && style(), file = t => `<label class="btn${mine ? '' : ' hot big'}">${t}<input type="file" id="u-home" accept="video/*,.mov,.mp4,.webm" multiple></label>`;
+      main.innerHTML = `<a class="back" href="#funciones">Todas las funciones</a><section class="lead fn"><h1>${f.name}</h1><ul class="sum">${f.does.filter(d => ia() || !d.startsWith('Con la IA')).map(d => `<li>${d}</li>`).join('')}</ul>
+      <div class="row">${id === 'estilo' ? (mine ? '<label class="btn hot big" for="pick" data-look="mi-canal">Subir y editar</label>' + file('Enseñarte otros vídeos') : file('Enseñar mis vídeos')) : `<label class="btn hot big" for="pick" ${f.attr}>${f.btn}</label>`}</div>
+      ${id === 'estilo' ? '<a href="#estilos">Ajustar mis estilos a mano</a>' : ''}
       <input type="file" id="pick" class="sr" tabindex="-1" aria-hidden="true" accept="video/*,.mov,.mp4,.webm,.mkv"><p class="dim">${f.after}</p><p class="dim">El vídeo se edita en tu dispositivo y no se sube a ningún sitio.</p></section>`;
       return true;
     },
