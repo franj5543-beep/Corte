@@ -1,6 +1,6 @@
 // Motor: lee, analiza, compone y exporta. Todo ocurre en el dispositivo.
 import * as MB from 'mediabunny';
-import { STEP, MSTEP, keepRanges, total, outLines, zoomTimes, outSize, toOutNear } from './plan.js';
+import { STEP, MSTEP, keepRanges, hookRanges, isKey, total, outLines, zoomTimes, outSize, toOutNear } from './plan.js';
 
 export class UserError extends Error {}
 const check = s => { if (s?.aborted) throw new DOMException('Cancelado', 'AbortError'); };
@@ -161,18 +161,21 @@ function drawText(g, W, H, words, o) {
   const FONT = FONTS[o.font] || FONTS.moderna;
   g.font = FONT.replace('{}', fs); const wide = Math.max(...T.map(t => g.measureText(t).width));
   if (wide > max) { fs *= max / wide; g.font = FONT.replace('{}', fs); }
+  const base = g.font, big = o.look === 'caja' ? 1.1 : 1.28, key = words.map((w, i) => !!o.key && (w.k || isKey(w.t))), set = i => { g.font = key[i] ? FONT.replace('{}', Math.min(fs * big, fs * max / Math.max(1, wd[i]))) : base; }, wd = T.map(t => g.measureText(t).width);
   const sp = g.measureText(' ').width, rows = [[]]; let x = 0;
-  T.forEach((t, i) => { const w = g.measureText(t).width; if (x && x + w > max) { rows.push([]); x = 0; } rows[rows.length - 1].push({ t, w, x, i }); x += w + sp; });
-  const lh = fs * 1.18, tall = H > W, cy = { arriba: tall ? .17 : .13, centro: .5, abajo: tall ? .7 : .84 }[o.pos] * H;
+  T.forEach((t, i) => { set(i); const w = g.measureText(t).width; if (x && x + w > max) { rows.push([]); x = 0; } rows[rows.length - 1].push({ t, w, x, i }); x += w + sp; });
+  const lh = fs * (key.some(Boolean) && o.look !== 'caja' ? 1.34 : 1.18), tall = H > W, cy = { arriba: tall ? .17 : .13, centro: .5, abajo: tall ? .7 : .84 }[o.pos] * H;
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
+  const pop = o.pop ?? 1; if (pop < 1) { const q = .84 + .16 * pop * (2 - pop); g.save(); g.translate(W / 2, cy); g.scale(q, q); g.translate(-W / 2, -cy); }
   rows.forEach((r, j) => {
     const l = r[r.length - 1], x0 = (W - l.x - l.w) / 2, y = cy + (j - (rows.length - 1) / 2) * lh;
     if (o.look === 'caja') { const px = fs * .32, h = lh * 1.06, bx = x0 - px, bw = l.x + l.w + px * 2; g.fillStyle = o.stroke; g.beginPath(); g.roundRect ? g.roundRect(bx, y - h / 2, bw, h, fs * .2) : g.rect(bx, y - h / 2, bw, h); g.fill(); }
     else if (o.look === 'sombra') { g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = fs * .28; g.shadowOffsetY = fs * .06; }
-    else { g.lineWidth = fs * 0.17; g.strokeStyle = o.stroke; for (const w of r) g.strokeText(w.t, x0 + w.x, y); }
-    for (const w of r) { g.fillStyle = w.i === o.active ? o.hi : o.color; g.fillText(w.t, x0 + w.x, y); }
+    else { g.lineWidth = fs * 0.17; g.strokeStyle = o.stroke; for (const w of r) { set(w.i); g.strokeText(w.t, x0 + w.x, y); } }
+    for (const w of r) { set(w.i); g.fillStyle = w.i === o.active || key[w.i] ? o.hi : o.color; g.fillText(w.t, x0 + w.x, y); }
     g.shadowColor = 'transparent'; g.shadowBlur = g.shadowOffsetY = 0;
   });
+  if (pop < 1) g.restore();
 }
 
 // Portada o miniatura. o: { text, font, color, hi, stroke, look, side, size, tilt, dark, zoom, fx, fy }. Las palabras entre asteriscos van resaltadas.
@@ -201,11 +204,12 @@ export async function drawCover(img, W, H, o) {
 /* job: { src, an:{rms,duration,loud,focus}, plan, lines, logo, music, intro, outro, media: [{id, img | src}] }
    intro y outro son vídeos abiertos con open(). */
 export async function render(job, { max = 1920, quality = 'alta', onProgress, signal } = {}) {
-  const { src, an, plan } = job, keep = keepRanges(plan, an);
+  const { src, an, plan } = job, keep = keepRanges(plan, an), hook = hookRanges(plan, an);
   const clips = [];
   let at = 0;
   const push = (s, a, b, main) => { clips.push({ s, a, b, at, main }); at += b - a; };
   if (job.intro) push(job.intro, 0, job.intro.duration);
+  const hookAt = at; for (const [a, b] of hook) { push(src, a, b, false); clips.at(-1).hook = true; }
   const mainAt = at, mainLen = total(keep);
   for (const [a, b] of keep) push(src, a, b, true);
   if (job.outro) push(job.outro, 0, job.outro.duration);
@@ -228,7 +232,7 @@ export async function render(job, { max = 1920, quality = 'alta', onProgress, si
     if (!ac) throw new UserError('Este navegador no puede exportar el sonido. Actualiza el sistema.');
     as = new MB.AudioBufferSource({ codec: ac, bitrate: 160000 }); out.addAudioTrack(as);
   }
-  const lines = plan.subs.on && job.lines ? outLines(job.lines, keep) : [], zs = zoomTimes(plan, keep), foc = plan.focus ?? an.focus ?? 0.5;
+  const lines = plan.subs.on && job.lines ? outLines(job.lines, keep) : [], hl = plan.subs.on && job.lines && hook.length ? outLines(job.lines, hook) : [], zs = zoomTimes(plan, keep), foc = plan.focus ?? an.focus ?? 0.5;
 
   // Las transiciones solo van donde se ha quitado algo largo: en cada silencio marearían.
   const joins = []; { let o = 0; keep.forEach(([s, e], i) => { if (i && s - keep[i - 1][1] >= 1 && o - (joins[joins.length - 1] ?? -9) > 2) joins.push(o); o += e - s; }); }
@@ -248,19 +252,21 @@ export async function render(job, { max = 1920, quality = 'alta', onProgress, si
 
   const paint = (img, t, c) => {
     const m = t - mainAt;
-    let z = 1;
+    let z = 1; const own = c.main || c.hook; if (c.hook) z = 1.05 + .08 * Math.min(1, (t - hookAt) / (mainAt - hookAt));
     if (c.main) for (const q of zs) { const d = m - q; if (d >= 0 && d < 2.6) { const e = d < .35 ? d / .35 : d > 2.2 ? (2.6 - d) / .4 : 1; z = Math.max(z, 1 + plan.zoom.amount * e * e * (3 - 2 * e)); } }
     let veil = 0;
     if (c.main && plan.trans !== 'ninguna') for (const q of joins) { const d = m - q; if (plan.trans === 'fundido' ? Math.abs(d) < .2 : d >= 0 && d < .25) { const e = plan.trans === 'fundido' ? 1 - Math.abs(d) / .2 : 1 - d / .25; if (plan.trans === 'golpe') z *= 1 + .16 * e * e; else veil = e; } }
-    drawFrame(g, W, H, img, c.main ? foc : .5, z, c.main ? plan.color : { brightness: 1, contrast: 1, saturation: 1 }, c.main || plan.fit !== 'dividida' ? plan.fit : 'fondo', plan.cam);
+    drawFrame(g, W, H, img, own ? foc : .5, z, own ? plan.color : { brightness: 1, contrast: 1, saturation: 1 }, own || plan.fit !== 'dividida' ? plan.fit : 'fondo', plan.cam);
+    const say = (L, x) => { const l = L.find(l => x >= l.s && x < l.e); if (!l) return; let ac = -1; if (plan.subs.highlight) l.words.forEach((w, i) => { if (x >= w.s - .03) ac = i; }); drawText(g, W, H, l.words, { ...plan.subs, active: ac, pop: plan.subs.key ? Math.min(1, (x - l.s) / .1) : 1 }); };
+    if (c.hook) return say(hl, t - hookAt);
     if (!c.main) return;
+    if (hook.length && m < .22) { g.globalAlpha = .85 * (1 - m / .22); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
     for (const i of ins) if (m >= i.s && m < i.e) insert(i, m);
     if (veil) { g.globalAlpha = veil * (plan.trans === 'flash' ? .85 : 1); g.fillStyle = plan.trans === 'flash' ? '#fff' : '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
     if (plan.bar.on) { const h = Math.max(6, H * .007); g.fillStyle = plan.bar.color; g.fillRect(0, H - h, W * Math.min(1, m / mainLen), h); }
     if (job.logo) { const w = Math.min(W, H) * 0.15 * plan.logo.size, h = w * job.logo.height / job.logo.width; g.globalAlpha = .92; g.drawImage(job.logo, plan.logo.pos === 'izq' ? W * .045 : W - w - W * .045, H * (H > W ? .075 : .05), w, h); g.globalAlpha = 1; }
     for (const x of plan.texts) if (m >= x.start && m < x.end) drawText(g, W, H, x.text.split(/\s+/).map(t => ({ t })), { ...plan.subs, size: 1.1, pos: x.pos, active: -1 });
-    const l = lines.find(l => m >= l.s && m < l.e);
-    if (l) { let ac = -1; if (plan.subs.highlight) l.words.forEach((w, i) => { if (m >= w.s - .03) ac = i; }); drawText(g, W, H, l.words, { ...plan.subs, active: ac }); }
+    say(lines, m);
   };
 
   async function video() {
@@ -269,7 +275,7 @@ export async function render(job, { max = 1920, quality = 'alta', onProgress, si
       const list = []; let n = f;
       while (n < frames && (n / fps < c.at + c.b - c.a - 1e-6 || (c === clips[clips.length - 1]))) { list.push(Math.min(c.a + Math.max(0, n / fps - c.at), c.b - 0.001)); n++; }
       if (!list.length) continue;
-      const k = c.main && plan.fit === 'dividida' ? 1 : Math.min(1, 1.25 * Math.max(W / c.s.w, H / c.s.h)), sw = Math.round(c.s.w * k), sh = Math.round(c.s.h * k);
+      const k = (c.main || c.hook) && plan.fit === 'dividida' ? 1 : Math.min(1, 1.25 * Math.max(W / c.s.w, H / c.s.h)), sw = Math.round(c.s.w * k), sh = Math.round(c.s.h * k);
       let last = null;
       for await (const r of new MB.CanvasSink(c.s.v, { width: sw, height: sh, fit: 'fill', poolSize: 3 }).canvasesAtTimestamps(list)) {
         check(signal);
@@ -294,7 +300,7 @@ export async function render(job, { max = 1920, quality = 'alta', onProgress, si
       const wh = new Float32Array(SR * .42), po = new Float32Array(SR * .16); let y = 0, r = 1;
       for (let i = 0; i < wh.length; i++) { const t = i / wh.length; r = r * 16807 % 2147483647; const e = Math.sin(Math.PI * t) ** 2, a = .03 + .3 * e; y += a * ((r / 1073741823 - 1) - y); wh[i] = y * e * .55; } wh.lead = wh.length >> 1;
       for (let i = 0, ph = 0; i < po.length; i++) { const t = i / SR; ph += 2 * Math.PI * (90 + 380 * Math.exp(-t * 45)) / SR; po[i] = Math.sin(ph) * Math.exp(-t * 26) * .45; }
-      joins.forEach(t => shot(t, wh)); let q = -9; for (const t of zs) if (t - q > 1.5 && !joins.some(j => Math.abs(j - t) < .5)) { shot(t, po); q = t; }
+      joins.forEach(t => shot(t, wh)); if (hook.length) shot(0, wh); let q = -9; for (const t of zs) if (t - q > 1.5 && !joins.some(j => Math.abs(j - t) < .5)) { shot(t, po); q = t; }
     }
     let buf = new AudioBuffer({ length: Math.min(CH, N), numberOfChannels: 2, sampleRate: SR }), ch = [buf.getChannelData(0), buf.getChannelData(1)], base = 0, duck = 1;
     const flush = async () => {
@@ -311,7 +317,7 @@ export async function render(job, { max = 1920, quality = 'alta', onProgress, si
       if (base < N) { buf = new AudioBuffer({ length: Math.min(CH, N - base), numberOfChannels: 2, sampleRate: SR }); ch = [buf.getChannelData(0), buf.getChannelData(1)]; }
     };
     for (const c of clips) {
-      const p0 = Math.round(c.at * SR), p1 = Math.min(N, Math.round((c.at + c.b - c.a) * SR)), fade = 0.008 * SR, gain = c.main ? gainM : 1;
+      const p0 = Math.round(c.at * SR), p1 = Math.min(N, Math.round((c.at + c.b - c.a) * SR)), fade = 0.008 * SR, gain = c.main || c.hook ? gainM : 1;
       if (c.s.a) {
         let p = p0;
         for await (const { buffer: b, timestamp: t } of new MB.AudioBufferSink(c.s.a).buffers(c.a, c.b)) {
@@ -342,5 +348,5 @@ export async function render(job, { max = 1920, quality = 'alta', onProgress, si
     throw e;
   }
   onProgress?.(1);
-  return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), duration: dur, w: W, h: H, codec: vc, keep };
+  return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), duration: dur, w: W, h: H, codec: vc, keep, hook, hookAt, lead: mainAt };
 }

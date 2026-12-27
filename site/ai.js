@@ -4,17 +4,18 @@ let sp;
 export const sampler = () => sp ||= (globalThis.claude?.use ? globalThis.claude.use('sample').catch(() => null) : Promise.resolve(null));
 const SPEC = `Ajustes disponibles (JSON):
 {"silence":{"on":bool,"max":segundos de pausa permitida 0.15-3},
+"hook":{"on":bool,"at":[inicio,fin] del ORIGINAL} abre el vídeo con una frase completa de 1,5 a 5 s que dé ganas de seguir, y luego empieza normal. Elige una que ocurra más adelante, que se entienda sola y que no destripe el final ni engañe; si no hay ninguna buena, on:false,
 "remove":[[inicio,fin],...] tramos del ORIGINAL que se quitan: tomas repetidas, errores, muletillas claras, relleno,
 "protect":[[inicio,fin],...] tramos que no se deben cortar,
 "maxDur":duración máxima en segundos o 0. Si piden una duración, elige con "remove" lo menos importante y usa maxDur como tope,
 "format":"original"|"9:16"|"2:3"|"3:4"|"4:5"|"1:1"|"4:3"|"16:9"|"21:9","fit":"recortar" (llena la pantalla)|"fondo" (imagen entera con fondo desenfocado)|"dividida" (cámara del streamer arriba y pantalla abajo; solo si ya está así o lo piden),"platform":${JSON.stringify(PLATFORMS.map(p => p.id))} o "",
 "still":{"on":bool,"max":0.5-10} quita los tramos sin movimiento ni voz que duren más de max segundos,
 "trans":"ninguna"|"flash"|"golpe"|"fundido" transición en los cortes largos,"bar":{"on":bool,"color":"#rrggbb"} barra de progreso,"logo":{"pos":"izq"|"der","size":0.5-2.5},"range":[inicio,fin] del ORIGINAL o null (usar solo ese tramo),"sfx":{"on":bool,"vol":0-1} efectos de sonido suaves en cortes y zooms,"ins":[{"id":"...","at":segundo del ORIGINAL,"dur":0.5-60,"mode":"entero"|"ventana"}] planos de apoyo cargados por el creador,"focus":0-1 o null (encuadre horizontal; null automático),
-"subs":{"on":bool,"size":0.5-2 (1 normal),"color":"#rrggbb","font":"moderna"|"ancha"|"estrecha"|"redonda"|"elegante"|"comic","look":"borde"|"caja"|"sombra" (caja = fondo sólido del color stroke),"stroke":"#rrggbb","hi":"#rrggbb color de la palabra que suena","highlight":bool,"pos":"arriba"|"centro"|"abajo","upper":bool,"words":1-10 palabras por línea},
+"subs":{"on":bool,"size":0.5-2 (1 normal),"color":"#rrggbb","font":"moderna"|"ancha"|"estrecha"|"redonda"|"elegante"|"comic","look":"borde"|"caja"|"sombra" (caja = fondo sólido del color stroke),"stroke":"#rrggbb","hi":"#rrggbb color de la palabra que suena","highlight":bool,"key":bool (palabras fuertes más grandes y en color),"pos":"arriba"|"centro"|"abajo","upper":bool,"words":1-10 palabras por línea},
 "zoom":{"on":bool,"amount":0.03-0.5,"times":[segundos del ORIGINAL donde se dice algo importante]},
 "color":{"brightness":0.6-1.5,"contrast":0.6-1.5,"saturation":0-1.6,"warm":-1 (frío) a 1 (cálido)},
 "audio":{"normalize":bool,"music":0-1 volumen de la música},
-"texts":[{"text":"...","start":s,"end":s,"pos":"arriba"|"centro"|"abajo"}] rótulos, en segundos del vídeo FINAL}`;
+"texts":[{"text":"...","start":s,"end":s,"pos":"arriba"|"centro"|"abajo"}] rótulos, en segundos del vídeo FINAL sin contar el gancho}`;
 const styleText = s => !s ? 'Ninguno.' : JSON.stringify({ nombre: s.name, instrucciones: s.instr, siempre: s.always, nunca: s.never, ajustes: s.plan, medido_en_ejemplos: s.profile });
 
 const motion = an => { const m = Math.max(...an.motion, 1e-4); return an.motion.slice(0, 3000).map(v => Math.min(9, Math.round(Math.sqrt(v / m) * 9))).join(''); };
@@ -30,7 +31,7 @@ export async function makePlan({ ask, base, prev, style, words, an, has, kind, p
   };
   if (!sample) return local('Edición básica: Claude no está disponible aquí, así que solo entiendo órdenes sencillas.');
   const tr = words.length ? words.map((w, i) => `${i} ${w.s.toFixed(2)} ${w.t}`).join('\n').slice(0, 90000) : '(sin transcripción)';
-  const prompt = `Eres un editor de vídeo profesional de redes sociales. Decide cómo editar este vídeo. Responde SOLO con un objeto JSON: {"plan":{...},"summary":["cambio en español sencillo",...],"unsupported":["lo pedido que no se puede hacer, con la alternativa",...]${prev ? '' : ',"fix":{"número de palabra":"palabra corregida"}'}}
+  const prompt = `Eres un editor de vídeo profesional de redes sociales. Decide cómo editar este vídeo. Responde SOLO con un objeto JSON: {"plan":{...},"summary":["cambio en español sencillo",...],"unsupported":["lo pedido que no se puede hacer, con la alternativa",...]${prev ? '' : ',"fix":{"número de palabra":"palabra corregida"},"key":[números de las palabras con más fuerza, como mucho una de cada ocho]'}}
 
 ${SPEC}
 
@@ -56,6 +57,7 @@ ${tr}`;
     if (!r || typeof r.plan !== 'object') throw { code: 'invalid_json' };
     const str = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string').map(x => x.slice(0, 240)).slice(0, 8);
     const fix = !prev && r.fix && typeof r.fix === 'object' ? r.fix : null;
+    if (!prev && Array.isArray(r.key)) for (const i of r.key.slice(0, 400)) if (words[i]) words[i] = { ...words[i], k: true };
     const fixed = fix && words.map((w, i) => typeof fix[i] === 'string' ? { ...w, t: fix[i].trim().slice(0, 60) } : w).filter(w => w.t);
     return { words: fixed, plan: cleanPlan(r.plan, an.duration, start), summary: str(r.summary), unsupported: str(r.unsupported), note: '' };
   } catch (e) {

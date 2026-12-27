@@ -18,7 +18,7 @@ export const PLATFORMS = [
 ];
 // visual: el interés está en la imagen y no en lo que se dice.
 // Cuenta en palabras sencillas lo que hace un plan, para cuando no hay IA que lo explique.
-export const describe = p => [p.silence.on && 'silencios recortados', p.subs.on && 'subtítulos puestos', p.zoom.on && 'zooms suaves', p.format !== 'original' && 'formato ' + p.format].filter(Boolean);
+export const describe = p => [p.silence.on && 'silencios recortados', p.subs.on && (p.subs.key ? 'subtítulos con las palabras fuertes destacadas' : 'subtítulos puestos'), p.zoom.on && (p.zoom.times.length ? 'zoom en los momentos fuertes' : 'zooms suaves'), p.sfx.on && 'efectos de sonido', p.format !== 'original' && 'formato ' + p.format].filter(Boolean);
 export const KINDS = [
   { id: 'hablado', name: 'Hablando a cámara', hint: 'Persona hablando a cámara. Lo importante es lo que dice: fuera pausas, errores y repeticiones.' },
   { id: 'tutorial', name: 'Tutorial', hint: 'Tutorial paso a paso. No quites ningún paso. Añade rótulos cortos con cada paso.', plan: { silence: { on: true, max: .6 } } },
@@ -37,6 +37,7 @@ export const KINDS = [
 ];
 export const DEFAULTS = {
   platform: '',
+  hook: { on: false, at: null }, // abrir con la mejor frase: at = [inicio, fin] del original
   range: null,           // [inicio, fin] del original: solo se usa ese tramo
   cam: { x: 0, y: .68, w: .28, h: .32 }, // dónde está la cámara del directo, en fracciones de la imagen
   ins: [],               // planos de apoyo { id, at (segundo del original), dur, mode }
@@ -52,7 +53,7 @@ export const DEFAULTS = {
   maxDur: 0,             // 0 = sin límite
   format: 'original',    // original | 9:16 | 4:5 | 1:1 | 16:9
   focus: null,           // 0..1 encuadre horizontal; null = automático
-  subs: { on: false, size: 1, color: '#ffffff', stroke: '#000000', hi: '#ffd400', look: 'borde', font: 'moderna', highlight: true, pos: 'abajo', upper: false, words: 4 },
+  subs: { on: false, size: 1, color: '#ffffff', stroke: '#000000', hi: '#ffd400', look: 'borde', font: 'moderna', highlight: true, key: false, pos: 'abajo', upper: false, words: 4 },
   zoom: { on: false, amount: 0.12, times: [] },
   color: { brightness: 1, contrast: 1, saturation: 1, warm: 0 },
   audio: { normalize: true, music: 0.18 },
@@ -84,12 +85,13 @@ export function cleanPlan(p, dur, base = DEFAULTS) {
   p = p && typeof p === 'object' ? p : {};
   const g = k => ({ ...DEFAULTS[k], ...base[k], ...(p[k] && typeof p[k] === 'object' ? p[k] : {}) });
   const D = k => ({ ...DEFAULTS[k], ...base[k] });
-  const s = g('silence'), u = g('subs'), z = g('zoom'), c = g('color'), a = g('audio'), st = g('still'), ba = g('bar'), lo = g('logo'), cm = g('cam'), sx = g('sfx'), rg = 'range' in p ? p.range : base.range;
+  const s = g('silence'), u = g('subs'), z = g('zoom'), c = g('color'), a = g('audio'), st = g('still'), ba = g('bar'), lo = g('logo'), cm = g('cam'), sx = g('sfx'), hk = g('hook'), ha = Array.isArray(hk.at) ? ranges([hk.at], dur)[0] : null, rg = 'range' in p ? p.range : base.range;
   const r0 = Array.isArray(rg) ? ranges([rg], dur)[0] : null, cw = num(cm.w, .08, 1, .28), chh = num(cm.h, .08, 1, .32);
   const f = 'focus' in p ? p.focus : base.focus;
   return {
     platform: pick(p.platform, ['', ...PLATFORMS.map(x => x.id)], base.platform ?? ''),
     fit: pick(p.fit, ['recortar', 'fondo', 'dividida'], base.fit ?? 'recortar'),
+    hook: { on: bool(hk.on, false), at: ha && ha[1] - ha[0] >= .8 ? [ha[0], Math.min(ha[1], ha[0] + 8)] : null },
     range: r0 && r0[1] - r0[0] >= .5 ? r0 : null,
     cam: { w: cw, h: chh, x: num(cm.x, 0, 1 - cw, 0), y: num(cm.y, 0, 1 - chh, 1 - chh) },
     ins: (Array.isArray(p.ins) ? p.ins : base.ins || []).slice(0, 40).filter(i => i && typeof i.id === 'string' && Number.isFinite(+i.at)).map(i => ({ id: i.id.slice(0, 40), at: num(i.at, 0, dur, 0), dur: num(i.dur, .5, 60, 3), mode: pick(i.mode, ['entero', 'ventana'], 'entero') })),
@@ -104,7 +106,7 @@ export function cleanPlan(p, dur, base = DEFAULTS) {
     maxDur: num(p.maxDur ?? base.maxDur, 0, 36000, 0),
     format: pick(p.format, Object.keys(FORMATS), base.format),
     focus: f == null ? null : num(f, 0, 1, null),
-    subs: { on: bool(u.on, false), size: num(u.size, 0.5, 2, 1), color: hex(u.color, D('subs').color), stroke: hex(u.stroke, D('subs').stroke), hi: hex(u.hi, D('subs').hi), look: pick(u.look, ['borde', 'caja', 'sombra'], D('subs').look), font: pick(u.font, ['moderna', 'ancha', 'estrecha', 'redonda', 'elegante', 'comic'], D('subs').font), highlight: bool(u.highlight, true), pos: pick(u.pos, ['arriba', 'centro', 'abajo'], D('subs').pos), upper: bool(u.upper, false), words: Math.round(num(u.words, 1, 10, 4)) },
+    subs: { on: bool(u.on, false), size: num(u.size, 0.5, 2, 1), color: hex(u.color, D('subs').color), stroke: hex(u.stroke, D('subs').stroke), hi: hex(u.hi, D('subs').hi), look: pick(u.look, ['borde', 'caja', 'sombra'], D('subs').look), font: pick(u.font, ['moderna', 'ancha', 'estrecha', 'redonda', 'elegante', 'comic'], D('subs').font), highlight: bool(u.highlight, true), key: bool(u.key, false), pos: pick(u.pos, ['arriba', 'centro', 'abajo'], D('subs').pos), upper: bool(u.upper, false), words: Math.round(num(u.words, 1, 10, 4)) },
     zoom: { on: bool(z.on, false), amount: num(z.amount, 0.03, 0.5, 0.12), times: (Array.isArray(z.times) ? z.times : []).filter(t => Number.isFinite(+t) && t >= 0 && t <= dur).map(Number).sort((x, y) => x - y).slice(0, 200) },
     color: { brightness: num(c.brightness, 0.6, 1.5, 1), contrast: num(c.contrast, 0.6, 1.5, 1), saturation: num(c.saturation, 0, 1.6, 1), warm: num(c.warm, -1, 1, 0) },
     audio: { normalize: bool(a.normalize, true), music: num(a.music, 0, 1, 0.18) },
@@ -162,11 +164,44 @@ export function keepRanges(plan, an) {
   k = k.filter(r => r[1] - r[0] >= 0.12);
   if (!k.length) k = [plan.range ? [...plan.range] : [0, an.duration]];
   if (plan.maxDur > 0) {
-    let left = plan.maxDur; const o = [];
+    let left = plan.maxDur - total(hookRanges(plan, an)); const o = [];
     for (const [s, e] of k) { if (left < 0.12) break; const d = Math.min(e - s, left); o.push([s, s + d]); left -= d; }
     k = o;
   }
   return k;
+}
+// La frase del principio, ya sin sus silencios. Si se ha cortado casi entera, no hay gancho.
+export function hookRanges(plan, an) {
+  if (!plan.hook?.on || !plan.hook.at) return [];
+  const [a, b] = plan.hook.at, k = keepRanges({ ...plan, maxDur: 0 }, an).map(([s, e]) => [Math.max(a, s), Math.min(b, e)]).filter(r => r[1] - r[0] >= .12);
+  return total(k) >= Math.max(.7, (b - a) * .5) && (!plan.maxDur || plan.maxDur >= 12) ? k : [];
+}
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%€$ñ]/g, '');
+const STRONG = /^(nunca|jamas|siempre|nadie|secretos?|errores|error|peor|peores|mejor|mejores|gratis|dinero|euros|importantes?|increibles?|imposibles?|trucos?|claves?|prohibid[oa]s?|cuidado|atencion|brutal(es)?|locura|fatal|facil|rapido|millon(es)?|miles|doble|triple|cero|urgente|peligros[oa]s?|verdad|mentiras?|gane|gano|perdi|arruin\w+|descubri\w*)$/;
+export const isKey = t => { const x = plain(t); return STRONG.test(x) || /^[€$]?\d+([%€$k]|mil)?$/.test(x); };
+// Frases completas, para no abrir el vídeo con media idea.
+export function sentences(words) {
+  const o = []; let l = null;
+  for (const w of words) { if (!l || w.s - l.e > .55 || /[.!?…]$/.test(l.words.at(-1).t)) { l = { s: w.s, e: w.e, words: [] }; o.push(l); } l.words.push(w); l.e = w.e; }
+  return o;
+}
+const loudness = (an, a, b) => { let s = 0, n = 0; for (let i = a / STEP | 0; i < b / STEP && i < an.rms.length; i++) { s += an.rms[i]; n++; } return n ? s / n : 0; };
+// Solo propone gancho si hay una frase con fuerza de verdad: abrir con una cualquiera es peor que no abrir.
+export function pickHook(words, an, plan) {
+  if (!an.rms) return null; const k = keepRanges({ ...plan, maxDur: 0 }, an), T = total(k); if (T < 20) return null;
+  const all = sentences(words).filter(s => (toOut(k, (s.s + s.e) / 2) ?? -1) >= 0), avg = all.reduce((n, s) => n + loudness(an, s.s, s.e), 0) / (all.length || 1) || 1;
+  const c = all.filter(s => { const d = s.e - s.s, at = toOutNear(k, s.s); return d >= 1.2 && d <= 5.5 && s.words.length >= 4 && at > 6; }).map(s => {
+    const strong = s.words.filter(w => w.k || isKey(w.t)).length, q = /[¿?¡!]/.test(s.words.map(w => w.t).join(' '));
+    return { s, strong: strong || q, v: Math.min(3, strong) * 1.2 + (q ? 1 : 0) + Math.min(2, loudness(an, s.s, s.e) / avg) - (/^(y|o|pero|entonces|pues|porque|que|asi)$/.test(plain(s.words[0].t)) ? 1.2 : 0) };
+  }).filter(x => x.strong).sort((a, b) => b.v - a.v)[0];
+  return c && c.v >= 2 ? [Math.max(0, c.s.s - .06), Math.min(an.duration, c.s.e + .12)] : null;
+}
+// Zoom donde sube la voz o cae una palabra fuerte, en vez de a ritmo fijo.
+export function accents(words, an, plan) {
+  if (!an.rms || words.length < 8) return []; const k = keepRanges(plan, an), S = sentences(words), avg = S.reduce((n, s) => n + loudness(an, s.s, s.e), 0) / S.length || 1, o = [];
+  const c = words.map((w, i) => ({ t: w.s, v: (w.k || isKey(w.t) ? 1.5 : 0) + loudness(an, w.s, w.e) / avg + (i && w.s - words[i - 1].e > .3 ? .25 : 0) })).filter(x => x.v > 1.5 && toOut(k, x.t) != null).sort((a, b) => b.v - a.v);
+  for (const x of c) { const p = toOut(k, x.t); if (o.length < total(k) / 5 && !o.some(y => Math.abs(y.p - p) < 3.5)) o.push({ ...x, p }); }
+  return o.length > 1 ? o.map(x => x.t).sort((a, b) => a - b) : [];
 }
 export const total = k => k.reduce((n, r) => n + r[1] - r[0], 0);
 export function toOut(k, t) {
@@ -217,7 +252,7 @@ export function editLine(line, text) {
 export function outLines(lines, k) {
   const o = [];
   for (const l of lines) {
-    const ws = l.words.map(w => { let m = (w.s + w.e) / 2, a = toOut(k, m); if (a == null) a = toOut(k, m = w.s + Math.min(0.08, (w.e - w.s) / 2)); return a == null ? null : { t: w.t, s: Math.max(0, a - (m - w.s)), e: a + (w.e - m) }; }).filter(Boolean);
+    const ws = l.words.map(w => { let m = (w.s + w.e) / 2, a = toOut(k, m); if (a == null) a = toOut(k, m = w.s + Math.min(0.08, (w.e - w.s) / 2)); return a == null ? null : { t: w.t, ...(w.k ? { k: true } : {}), s: Math.max(0, a - (m - w.s)), e: a + (w.e - m) }; }).filter(Boolean);
     if (ws.length) o.push({ s: ws[0].s, e: Math.max(ws[0].s + 0.3, ws[ws.length - 1].e + 0.15), words: ws });
   }
   for (let i = 0; i < o.length - 1; i++) o[i].e = Math.min(o[i].e, Math.max(o[i].s + 0.05, o[i + 1].s));
@@ -264,6 +299,8 @@ export function localRules(text, base = DEFAULTS) {
   if (/sin movimiento|partes? (muerta|aburrida|quieta)|esperas/.test(t)) { p.still.on = true; did.push('partes sin movimiento fuera'); }
   if (/pantalla dividida|camara arriba/.test(t)) { p.fit = 'dividida'; if (p.format === 'original') p.format = '9:16'; did.push('cámara arriba y pantalla abajo'); }
   if (/efectos? de sonido|sonidos/.test(t)) { p.sfx.on = !no('(efecto|sonido)'); did.push(p.sfx.on ? 'efectos de sonido' : 'sin efectos de sonido'); }
+  if (/gancho|mejor frase|frase del principio/.test(t)) { p.hook = { on: !no('(gancho|mejor|frase)'), at: null }; did.push(p.hook.on ? 'abre con la mejor frase' : 'sin gancho al principio'); }
+  if (/palabras? (fuerte|clave|importante|destacad)/.test(t)) { p.subs.key = !no('palabra'); did.push(p.subs.key ? 'palabras fuertes destacadas' : 'sin palabras destacadas'); }
   if (/barra de progreso/.test(t)) { p.bar.on = !no('barra'); did.push(p.bar.on ? 'barra de progreso' : 'sin barra de progreso'); }
   if (/transicion|flash|fundido/.test(t)) { p.trans = no('(transicion|flash|fundido)') ? 'ninguna' : /fundido/.test(t) ? 'fundido' : /golpe/.test(t) ? 'golpe' : 'flash'; did.push(p.trans === 'ninguna' ? 'sin transiciones' : 'transiciones'); }
   if (/calid/.test(t) && !/calidad/.test(t)) { p.color.warm = .35; did.push('tono cálido'); } else if (/tono frio|colores frios/.test(t)) { p.color.warm = -.35; did.push('tono frío'); }

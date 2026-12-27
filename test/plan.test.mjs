@@ -26,3 +26,10 @@ test('tramo, planos de apoyo, clips y srt', () => {
   const c = P.localClips(an, [], 3, 10, 20); assert.ok(c.length >= 2 && c[0].end > 60 && c[0].start < 80); for (const a of c) for (const b of c) assert.ok(a === b || a.start >= b.end || a.end <= b.start);
   assert.match(P.srt([{ s: 0, e: 1.5, words: [{ t: 'Hola' }] }]), /00:00:00,000 --> 00:00:01,500\nHola/);
 });
+
+// voz de 40 s: frases de 3 s con pausas de 1 s
+const HA=()=>{const rms=Array.from({length:2000},(_,i)=>(i*P.STEP)%4<3?.1:.0005),T=['hola a todos los del canal','hoy vengo a contaros una cosa','esto lo hago casi cada semana','mirad como queda la mesa','y luego lo pongo encima','nadie te cuenta este error','pues lo dejamos un rato','se queda bastante bien','asi que nada mas','hasta la semana que viene'];return{an:{duration:40,rms,loud:.1},words:T.flatMap((t,i)=>t.split(' ').map((w,j,a)=>({t:w,s:i*4+.05+j*2.8/a.length,e:i*4+.05+(j+1)*2.8/a.length})))}};
+test('gancho: elige la frase con fuerza y no la primera',()=>{const {an,words}=HA(),pl=P.cleanPlan({hook:{on:true}},40);const at=P.pickHook(words,an,pl);assert.ok(Math.abs(at[0]-20)<.2&&at[1]<23.2,String(at));const q=P.cleanPlan({hook:{on:true,at}},40);assert.ok(P.total(P.hookRanges(q,an))>2.5);
+ assert.equal(P.pickHook(words.filter(w=>!/nadie|error/.test(w.t)),an,pl),null);assert.deepEqual(P.hookRanges(P.cleanPlan({hook:{on:true,at},remove:[at]},40),an),[]);assert.deepEqual(P.hookRanges(P.cleanPlan({hook:{on:false,at}},40),an),[]);
+ const m=P.cleanPlan({hook:{on:true,at},maxDur:15},40);assert.ok(Math.abs(P.total(P.keepRanges(m,an))+P.total(P.hookRanges(m,an))-15)<.1)});
+test('palabras fuertes y órdenes',()=>{for(const t of ['Nunca','ERROR,','300','20%','¡Gratis!','secreto'])assert.ok(P.isKey(t),t);for(const t of ['mesa','de','hola'])assert.ok(!P.isKey(t),t);assert.equal(P.localRules('Quita el gancho del principio',P.cleanPlan({hook:{on:true,at:[1,4]}},40)).plan.hook.on,false);assert.equal(P.localRules('destaca las palabras clave').plan.subs.key,true);const l=P.outLines(P.makeLines([{t:'a',s:0,e:1,k:true}],4),[[0,2]]);assert.equal(l[0].words[0].k,true)});
